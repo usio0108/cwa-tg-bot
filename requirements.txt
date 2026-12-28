@@ -5,3 +5,5 @@ python-dotenv
 Pillow
 pyproj
 psycopg2-binary
+numpy
+opencv-python-headless

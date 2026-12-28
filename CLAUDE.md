@@ -8,8 +8,15 @@
 app.py              — Bot 主程式（handlers、啟動）
 services/
   radar_service.py  — 下載 CWA S3 雷達圖、像素分析、座標轉換
+  cwa_grid.py       — 氣象署格點下載、TWD67 座標換算
+  nowcast.py        — 光流推算 1～60 分鐘後雨勢（單站圖優先，盲區用合成回波）
+  rain_gauge.py     — 最近雨量站的實測雨量
+  rain_text.py      — 由雷達與雨量站決定雨勢等級與文字
+  forecast_check.py — 背景比對氣象署未來 1 小時預報與實際雨量
+  geocode.py        — 地名轉座標（Nominatim，每秒最多 1 次、須標示 OSM 出處）
   llm_service.py    — Gemini API 降雨文字分析
-  db_service.py     — PostgreSQL CRUD（喜愛點、回饋、使用者追蹤）
+  db_conn.py        — PostgreSQL 連線
+models/             — PostgreSQL CRUD（喜愛點、回饋、使用者追蹤、預報比對統計）
 config/
   settings.py       — 雷達站定義、圖像常數、dBZ 色碼表
 ```
@@ -20,7 +27,6 @@ config/
 |---|---|---|
 | `TELEGRAM_TOKEN` | ✅ | Bot token（BotFather 取得）|
 | `DATABASE_URL` | ✅ | PostgreSQL 連線字串 |
-| `GOOGLE_MAPS_KEY` | ✅ | Google Cloud API key（用於 Maps Geocoding 地址解析）|
 | `GEMINI_API_KEY` | ✅ | Google AI Studio API key（用於 Gemini LLM 降雨分析）|
 | `ADMIN_CHAT_ID` | 可選 | 接收系統啟動通知的管理員 chat_id（預設 6501701404）|
 | `PORT` | 可選 | HTTP keep-alive server 的 port（預設 10000，Render 部署用）|
@@ -55,6 +61,18 @@ CREATE TABLE users (
     last_notified_version TEXT,                     -- 上次收到的 UPDATE_MESSAGE 版本
     first_seen            TIMESTAMP DEFAULT NOW()
     -- 自動由 models.user._ensure_schema() 建立（CREATE TABLE + ALTER ADD COLUMN IF NOT EXISTS）
+);
+
+-- 降雨預報比對統計
+CREATE TABLE forecast_scores (
+    base_time         TIMESTAMPTZ NOT NULL,
+    method            TEXT NOT NULL,        -- cwa / persistence
+    threshold_mm      REAL NOT NULL,
+    hits              INTEGER NOT NULL,
+    misses            INTEGER NOT NULL,
+    false_alarms      INTEGER NOT NULL,
+    correct_negatives INTEGER NOT NULL,
+    PRIMARY KEY (base_time, method, threshold_mm)
 );
 ```
 

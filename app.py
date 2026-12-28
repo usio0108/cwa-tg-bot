@@ -7,19 +7,22 @@ from telegram.ext import Application, MessageHandler, filters
 from models import user as user_model
 from models import favorite as fav_model
 from models import feedback as fb_model
+from models import forecast_score as score_model
+from services import forecast_check, nowcast, rain_gauge
 import handlers.start as h_start
 import handlers.location as h_location
 import handlers.place as h_place
 import handlers.favorites as h_fav
 import handlers.radar as h_radar
+import handlers.forecast as h_forecast
 import handlers.subscribe as h_subscribe
 import handlers.admin as h_admin
 
 TG_TOKEN = os.environ.get("TELEGRAM_TOKEN")
 ADMIN_CHAT_ID = os.environ.get("ADMIN_CHAT_ID", "6501701404")
 
-# 改這兩個常數 → push → Render 部署 → 訂閱者收到無聲通知一次
-# 同一個 CURRENT_VERSION 重複部署不會重發
+# Change these two constants, push, and let Render deploy: subscribers get one silent notification
+# Redeploying the same CURRENT_VERSION does not send it again
 CURRENT_VERSION = "v1.1"
 UPDATE_MESSAGE = (
     f"🎉 *降雨機器人更新了！({CURRENT_VERSION})*\n\n"
@@ -32,14 +35,22 @@ UPDATE_MESSAGE = (
 
 BOT_COMMANDS = [
     BotCommand("start", "🌦 開始使用"),
-    BotCommand("nearby", "📍 查詢現在位置雨量"),
-    BotCommand("place", "🔎 輸入地點查雨勢"),
+    BotCommand("now", "🌧 現在的雨勢"),
+    BotCommand("forecast", "🔮 預測 1 小時內的雨勢"),
     BotCommand("fav", "⭐ 我的喜愛點"),
-    BotCommand("radar", "📡 查詢區域雷達圖"),
     BotCommand("subscribe", "🔔 訂閱／取消訂閱更新通知"),
     BotCommand("feedback", "💬 提供回饋"),
     BotCommand("manual", "📖 使用說明書"),
 ]
+
+
+async def _repeat(name: str, job, seconds: int):
+    while True:
+        try:
+            await job()
+        except Exception as e:
+            print(f"[{name}失敗] {type(e).__name__}: {e}")
+        await asyncio.sleep(seconds)
 
 
 async def post_init(application: Application):
@@ -47,6 +58,14 @@ async def post_init(application: Application):
     await user_model._ensure_schema()
     await fav_model._ensure_schema()
     await fb_model._ensure_schema()
+    await score_model._ensure_schema()
+    # Keep a reference: asyncio only holds weak ones, so the tasks could be garbage collected
+    application.bot_data["jobs"] = [
+        asyncio.create_task(_repeat("單站雷達更新", nowcast.update_stations, 240)),  # new image every 2 minutes, about 1 MB each
+        asyncio.create_task(_repeat("合成回波更新", nowcast.update_composite, 120)),
+        asyncio.create_task(_repeat("雨量站更新", rain_gauge.update, 120)),
+        asyncio.create_task(_repeat("預報比對", forecast_check.check_once, 300)),
+    ]
     print("--- 左下角快捷選單已自動同步 ---")
     try:
         await application.bot.send_message(
@@ -82,7 +101,7 @@ async def _handle_text(update, context):
         h_admin.handle_text,
         h_fav.handle_text,
         h_place.handle_text,
-        h_radar.handle_text,
+        h_forecast.handle_text,
     ]
     for handler in handlers_with_text:
         if await handler(update, context):
@@ -104,6 +123,7 @@ def run_tg_bot():
     h_place.register(app)
     h_fav.register(app)
     h_radar.register(app)
+    h_forecast.register(app)
     h_subscribe.register(app)
     h_admin.register(app)
 

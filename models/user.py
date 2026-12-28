@@ -55,17 +55,6 @@ async def get_subscription_status(user_id: int) -> bool:
     return await asyncio.to_thread(_fetch)
 
 
-async def get_subscribed_user_ids() -> list[int]:
-    def _fetch():
-        with _db() as conn, conn.cursor() as cur:
-            cur.execute("SELECT user_id FROM users WHERE subscribed = TRUE")
-            return [row[0] for row in cur.fetchall()]
-    try:
-        return await asyncio.to_thread(_fetch)
-    except Exception:
-        return []
-
-
 async def get_pending_subscribers(version: str) -> list[int]:
     def _fetch():
         with _db() as conn, conn.cursor() as cur:

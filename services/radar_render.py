@@ -4,7 +4,7 @@ from pyproj import Transformer
 from config.settings import (
     IMAGE_SIZE, IMAGE_CENTER_PX, PIXEL_PER_KM,
     MARKER_RADIUS, MARKER_COLOR, MARKER_OUTLINE, MARKER_OUTLINE_WIDTH,
-    CROP_SIZE, DBZ_COLOR_SCALE,
+    CROP_SIZE, DBZ_COLOR_SCALE, BLIND_ZONE_COLORS,
 )
 
 _dbz_color_to_value: dict = {color: dbz for dbz, color in enumerate(DBZ_COLOR_SCALE)}
@@ -48,23 +48,21 @@ def analyze_point_dbz(img_bytes: bytes, station: dict, user_lat: float, user_lon
     img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
     x = max(0, min(IMAGE_SIZE - 1, int(round(px_x))))
     y = max(0, min(IMAGE_SIZE - 1, int(round(px_y))))
-    dbz = match_dbz_from_color(img.getpixel((x, y)))
-    return dbz, True, dbz == 0
+    # Strongest echo within about 1 km, so light rain next to the point is not missed
+    colors = img.crop((x - 12, y - 12, x + 13, y + 13)).getcolors()
+    dbz = max((d for _, color in colors if (d := match_dbz_from_color(color)) is not None), default=None)
+    # Look around the point, because map lines can cover the shading
+    around = img.crop((x - 3, y - 3, x + 4, y + 4)).getcolors()
+    is_blind_zone = dbz is None and any(color in BLIND_ZONE_COLORS for _, color in around)
+    return dbz, True, is_blind_zone
 
 
-def dbz_to_human_text(dbz) -> str:
-    if dbz is None or dbz <= 0:
-        return "☀️ 目前無明顯降雨"
-    if dbz < 15:
-        return "☁️ 雲系籠罩，注意微雨"
-    if dbz < 30:
-        return "🌧️ 正在下雨（一般雨勢）"
-    if dbz < 45:
-        return "⛈️ 雨勢明顯，外出請注意安全"
-    return "⚠️ 強降雨警告，請遠離低窪地區"
-
-
-def mark_location(img_bytes: bytes, station: dict, user_lat: float, user_lon: float) -> bytes | None:
+def mark_location(
+    img_bytes: bytes, station: dict, user_lat: float, user_lon: float,
+    crop_size: int = CROP_SIZE, radius: int = MARKER_RADIUS,
+    rain_from: tuple[float, float] | None = None,
+) -> bytes | None:
+    """Mark the user. rain_from is the (lat, lon) of the clouds that will reach them, joined by a line."""
     px_x, px_y = latlon_to_pixel(
         station["center_lat"], station["center_lon"], user_lat, user_lon
     )
@@ -75,16 +73,22 @@ def mark_location(img_bytes: bytes, station: dict, user_lat: float, user_lon: fl
 
     img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
     draw = ImageDraw.Draw(img)
-    r = MARKER_RADIUS
+    r = radius
+    if rain_from:
+        from_x, from_y = latlon_to_pixel(station["center_lat"], station["center_lon"], *rain_from)
+        for color, width in (("black", 10), ("white", 5)):
+            draw.line([from_x, from_y, px_x, px_y], fill=color, width=width)
+            ring = 26 + width // 2
+            draw.ellipse([from_x - ring, from_y - ring, from_x + ring, from_y + ring], outline=color, width=width)
     draw.ellipse(
         [px_x - r, px_y - r, px_x + r, px_y + r],
         fill=MARKER_COLOR, outline=MARKER_OUTLINE, width=MARKER_OUTLINE_WIDTH,
     )
 
-    half = CROP_SIZE // 2
-    left = max(0, min(IMAGE_SIZE - CROP_SIZE, int(px_x) - half))
-    top = max(0, min(IMAGE_SIZE - CROP_SIZE, int(px_y) - half))
-    img_cropped = img.crop((left, top, left + CROP_SIZE, top + CROP_SIZE))
+    half = crop_size // 2
+    left = max(0, min(IMAGE_SIZE - crop_size, int(px_x) - half))
+    top = max(0, min(IMAGE_SIZE - crop_size, int(px_y) - half))
+    img_cropped = img.crop((left, top, left + crop_size, top + crop_size))
 
     output = io.BytesIO()
     img_cropped.convert("RGB").save(output, format="PNG")

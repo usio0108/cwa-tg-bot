@@ -1,4 +1,8 @@
-# 雷達站定義 (資料集代號, 站名, 中心經度, 中心緯度)
+from datetime import timedelta, timezone
+
+TAIPEI = timezone(timedelta(hours=8))
+
+# Radar stations (dataset ID, station name, center longitude, center latitude)
 RADAR_STATIONS = {
     "north": {
         "dataset_id": "O-A0084-001",
@@ -20,30 +24,32 @@ RADAR_STATIONS = {
     },
 }
 
-# 區域判斷：依緯度分界
+# Latitude boundaries used to pick a region
 REGION_LAT_BOUNDARIES = {
-    "north": 24.6,   # lat > 24.6 → 北部
-    "central": 23.3, # 23.3 < lat <= 24.6 → 中部
-    # lat <= 23.3 → 南部
+    "north": 24.6,   # lat > 24.6: north
+    "central": 23.3, # 23.3 < lat <= 24.6: central
+    # lat <= 23.3: south
 }
 
-IMAGE_SIZE = 3600           # 雷達圖為 3600 x 3600 px
+IMAGE_SIZE = 3600           # radar images are 3600 x 3600 px
 IMAGE_CENTER_PX = 1800      # 3600 / 2
-PIXEL_PER_KM = 11.96        # 每公里對應的像素數
+PIXEL_PER_KM = 11.96        # pixels per kilometer
 
-CACHE_TTL = 300  # 5 分鐘
+CACHE_TTL = 300  # 5 minutes
 
 CWA_S3_BASE_URL = "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation"
+CWA_S3_FORECAST_URL = "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Forecast"
 
-# 標記樣式
-MARKER_RADIUS = 3      # 紅色圓點半徑 (px)
+# Marker style
+MARKER_RADIUS = 3      # red dot radius (px)
 MARKER_COLOR = "red"
 MARKER_OUTLINE = "white"
 MARKER_OUTLINE_WIDTH = 1
 
-CROP_SIZE = 450  # 裁切範圍，以使用者位置為中心
+FORECAST_CROP_SIZE = 1200  # crop size (px) for forecasts, about 100 km
+CROP_SIZE = 450  # crop size (px), centered on the user's location
 
-# dBZ 色碼表 (index 對應 dBZ 值)
+# dBZ color scale (the index is the dBZ value)
 DBZ_COLOR_SCALE = [
     (0, 255, 255), (0, 236, 255), (0, 218, 255), (0, 200, 255), (0, 182, 255),
     (0, 163, 255), (0, 145, 255), (0, 127, 255), (0, 109, 255), (0, 91, 255),
@@ -61,9 +67,21 @@ DBZ_COLOR_SCALE = [
     (150, 0, 255),
 ]
 
-# 單站盲區時的互補站優先順序
+# Shading over areas one station cannot see (sea, land)
+BLIND_ZONE_COLORS = {(231, 236, 241), (210, 215, 220)}
+
+# Backup station order when a location is in one station's blind zone
 RADAR_BACKUP_ORDER = {
     "north": ["central", "south"],
     "central": ["north", "south"],
     "south": ["central", "north"],
 }
+
+
+def station_key_for(lat: float) -> str:
+    if lat > REGION_LAT_BOUNDARIES["north"]:
+        return "north"
+    elif lat > REGION_LAT_BOUNDARIES["central"]:
+        return "central"
+    else:
+        return "south"

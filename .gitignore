@@ -12,12 +12,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# 測試輸出
+# Test output
 output/
 
-# 規劃過渡產物（plan / build skills 的輸出）
+# Temporary planning files (output of the plan / build skills)
 tasks/
 
 # DB dump
 *.sql
 *.sql.gz
+
+# Local Postgres data
+/data/
