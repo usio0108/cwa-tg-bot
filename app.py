@@ -23,14 +23,18 @@ ADMIN_CHAT_ID = os.environ.get("ADMIN_CHAT_ID", "6501701404")
 
 # Change these two constants, push, and let Render deploy: subscribers get one silent notification
 # Redeploying the same CURRENT_VERSION does not send it again
-CURRENT_VERSION = "v1.1"
+CURRENT_VERSION = "v1.2"
 UPDATE_MESSAGE = (
     f"🎉 *降雨機器人更新了！({CURRENT_VERSION})*\n\n"
     "✨ *最新功能：*\n"
-    "• 🤖 AI 降雨分析：每次查詢自動解讀雷達數據，提供更直觀的降雨描述\n"
-    "• ⭐ 喜愛點自訂名稱：儲存地點時可取名為「公司」、「家」等\n"
-    "• 🔔 訂閱通知：使用 /subscribe 管理新功能通知設定\n\n"
-    "輸入 /start 查看完整功能選單 🌦"
+    "• 🔮 雨勢預測：選地點、輸入時間（例如 40、半小時、14:30），就能看 1 小時內會不會下雨，還有雨雲往哪裡移動\n"
+    "• 📏 實測雨量：查詢結果會列出附近雨量站的數值，毛毛雨也會說清楚\n"
+    "• 🌧 選單更簡單：只分「現在」和「預測」\n\n"
+    "🔧 *修正：*\n"
+    "• 雷達看不到的地方，不再誤報成沒下雨\n"
+    "• 加入喜愛點時，不會再存成別的地點\n\n"
+    "預測是用雷達推算，時間越久越不準，僅供參考。\n\n"
+    "輸入 /start 開始使用 🌦"
 )
 
 BOT_COMMANDS = [
