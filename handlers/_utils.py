@@ -57,6 +57,12 @@ def build_inbox_text_and_keyboard(feedbacks: list):
     return text, InlineKeyboardMarkup(keyboard)
 
 
+async def _replace(message, text: str):
+    # Telegram refuses to edit messages that were sent with ReplyKeyboardRemove
+    await message.delete()
+    await message.chat.send_message(text)
+
+
 async def send_place_radar(
     message, lat: float, lon: float, place_label: str,
     show_add_fav: bool = True,
@@ -85,7 +91,7 @@ async def send_place_radar(
             )
             await processing_msg.delete()
         else:
-            await processing_msg.edit_text("❌ 抱歉，目前無法取得該地點的雷達圖資，請稍後再試。")
+            await _replace(processing_msg, "❌ 抱歉，目前無法取得該地點的雷達圖資，請稍後再試。")
     except Exception as e:
         print(f"處理地點雷達發生錯誤: {e}")
-        await processing_msg.edit_text("❌ 發生系統錯誤，請稍後再試。")
+        await _replace(processing_msg, "❌ 發生系統錯誤，請稍後再試。")

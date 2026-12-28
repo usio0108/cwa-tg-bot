@@ -1,7 +1,6 @@
 import math
 import re
 from datetime import datetime, timedelta
-from telegram import ReplyKeyboardRemove
 from telegram.ext import CallbackQueryHandler
 from config.settings import TAIPEI
 from handlers._utils import ask_minutes, place_line, radar_service
@@ -67,7 +66,7 @@ async def handle_text(update, context) -> bool:
 
 
 async def _send_forecast(chat, lat: float, lon: float, place: str, minutes: int):
-    processing_msg = await chat.send_message("⏳ 正在推算雨勢，請稍候...", reply_markup=ReplyKeyboardRemove())
+    processing_msg = await chat.send_message("⏳ 正在推算雨勢，請稍候...")
     try:
         now = datetime.now(TAIPEI)
         prediction = nowcast.predict(lat, lon, now, minutes)
