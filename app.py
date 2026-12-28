@@ -23,7 +23,7 @@ ADMIN_CHAT_ID = os.environ.get("ADMIN_CHAT_ID", "6501701404")
 
 # Change these two constants, push, and let Render deploy: subscribers get one silent notification
 # Redeploying the same CURRENT_VERSION does not send it again
-CURRENT_VERSION = "v1.2"
+CURRENT_VERSION = "v1.2.0"
 UPDATE_MESSAGE = (
     f"🎉 *降雨機器人更新了！({CURRENT_VERSION})*\n\n"
     "✨ *最新功能：*\n"
